@@ -1,0 +1,24 @@
+// Family Hub database rules.
+//
+// Paste ALL of this into Firebase console -> Firestore Database -> Rules -> Publish.
+// The email below is the made-up family login. It must be exactly the email you
+// create in Authentication -> Users (SETUP-FOR-SEAN.md tells you to use this one).
+// It is not a real inbox; nobody can get mail there or reset the password through it.
+//
+// What they say, in plain words:
+//   "Only the one signed-in family login may read or write the family's
+//    data. Everybody else - even someone with the app link - gets 'no'."
+//   "Only the 9 kinds of data the app uses are allowed. Anything else is blocked."
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isFamily() {
+      return request.auth != null
+        && request.auth.token.email == 'familyhub@example.com';
+    }
+    match /{col}/{id} {
+      allow read, write: if isFamily()
+        && col in ['members', 'settings', 'events', 'chores', 'completions', 'ledger', 'groceries', 'todos', 'posts'];
+    }
+  }
+}
