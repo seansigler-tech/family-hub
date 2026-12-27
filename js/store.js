@@ -14,7 +14,7 @@
 // ------------------------------------------------------------
 import { CONFIG } from './config.js';
 
-export const COLLECTIONS = ['members', 'settings', 'events', 'chores', 'completions', 'ledger', 'groceries', 'todos', 'posts'];
+export const COLLECTIONS = ['members', 'settings', 'events', 'chores', 'completions', 'ledger', 'groceries', 'todos', 'posts', 'messages'];
 
 class LocalBackend {
   kind = 'local';

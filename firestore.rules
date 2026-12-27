@@ -8,7 +8,9 @@
 // What they say, in plain words:
 //   "Only the one signed-in family login may read or write the family's
 //    data. Everybody else - even someone with the app link - gets 'no'."
-//   "Only the 9 kinds of data the app uses are allowed. Anything else is blocked."
+//   "Only the 10 kinds of data the app uses are allowed. Anything else is blocked."
+//   Direct messages live in "messages". The family login can still read every
+//   message; the app hides a chat from people who are not the sender or recipient.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -18,7 +20,7 @@ service cloud.firestore {
     }
     match /{col}/{id} {
       allow read, write: if isFamily()
-        && col in ['members', 'settings', 'events', 'chores', 'completions', 'ledger', 'groceries', 'todos', 'posts'];
+        && col in ['members', 'settings', 'events', 'chores', 'completions', 'ledger', 'groceries', 'todos', 'posts', 'messages'];
     }
   }
 }

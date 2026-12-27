@@ -1,11 +1,11 @@
 // Family Hub - main entry: starts the backend, picks the screen, draws it.
-import { S, boot, startSync, me, isParent, pendingApprovals, myTodoCount, notify } from './state.js';
+import { S, backend, boot, startSync, me, isParent, pendingApprovals, myTodoCount, unreadDmCount, notify } from './state.js';
 import { $, $$, ACT, V, go, closeSheet } from './ui.js';
 import { renderHome } from './view-home.js';
 import { renderCalendar } from './view-calendar.js';
 import { renderChores } from './view-chores.js';
 import { renderLists, addItem } from './view-lists.js';
-import { renderBoard, addPost } from './view-board.js';
+import { renderBoard, addPost, addDm } from './view-board.js';
 import { renderSettings } from './view-settings.js';
 import { loadingScreen, loginScreen, errorScreen, setupScreen, doSetup, pickerScreen, pickerOpen, doLogin, snapshotSetup } from './screens.js';
 
@@ -40,10 +40,11 @@ function render() {
 
 function shell() {
   const m = me();
-  const badge = { chores: isParent() ? pendingApprovals().length : 0, lists: myTodoCount() };
+  const badge = { chores: isParent() ? pendingApprovals().length : 0, lists: myTodoCount(), board: unreadDmCount() };
   const banner = S.status === 'local' ? '<div class="banner">🟡 Practice mode · saved only on this phone</div>'
     : S.status === 'offline' ? '<div class="banner warn">🟠 Offline · your changes will sync later</div>'
-    : S.status === 'denied' ? '<div class="banner bad">🔴 The database said no · see the setup guide</div>' : '';
+    : S.status === 'denied' ? '<div class="banner bad">🔴 The database said no · see the setup guide</div>'
+    : backend.messagesDenied ? '<div class="banner warn">🟠 Direct messages need a one-time database rules update · see the setup guide</div>' : '';
   const view = VIEWS[V.tab] || renderHome;
   return `${banner}
   <header class="top"><div class="brand">🏡 Family Hub</div>
@@ -68,8 +69,9 @@ document.addEventListener('submit', (e) => {
   if (k === 'setup') doSetup(f);
   if (k === 'addItem') { addItem(f); delete drafts.newitem; }
   if (k === 'post') { addPost(f); delete drafts.newpost; }
+  if (k === 'dm') { addDm(f); delete drafts.newdm; }
 });
-document.addEventListener('input', (e) => { if (['newitem', 'newpost'].includes(e.target.id)) drafts[e.target.id] = e.target.value; });
+document.addEventListener('input', (e) => { if (['newitem', 'newpost', 'newdm'].includes(e.target.id)) drafts[e.target.id] = e.target.value; });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
 
 // ---- start ----

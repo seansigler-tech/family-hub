@@ -82,6 +82,8 @@ textarea{resize:vertical}
 .day.out{color:#c4c4cc}
 .day.today .n{background:var(--coral);color:#fff}
 .day.sel{background:#efeaff;box-shadow:inset 0 0 0 2px var(--brand)}
+.day.range{background:#fff1d6}
+.day.range.sel{background:#efeaff}
 .dots{display:flex;gap:2px;min-height:7px}.dots i{width:7px;height:7px;border-radius:50%}
 
 /* chores */
@@ -96,6 +98,8 @@ textarea{resize:vertical}
 .bank{background:#fff;border-radius:18px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:0 2px 8px rgba(60,40,0,.06);text-align:center}
 .bank .bn{font-weight:700}.bank .bv{font-size:20px;color:var(--good)}.bank .bv.neg{color:var(--bad)}
 .bigmoney{font-size:30px;font-weight:900;color:var(--good)}
+.credit-hero{text-align:center}
+.credit-hero .bigmoney{margin:2px 0}
 
 /* lists */
 .addbar{display:flex;gap:8px;margin:6px 0 10px}.addbar input{flex:1}
@@ -111,6 +115,13 @@ textarea{resize:vertical}
 .pinlabel{font-size:12px;font-weight:800;color:#a67c00}
 .reacts{display:flex;gap:8px;flex-wrap:wrap}
 .react{padding:6px 12px;border-radius:20px;background:#f5f1ea;font-size:18px;min-height:40px}.react b{font-size:13px}.react.on{background:#e3dcff;box-shadow:inset 0 0 0 2px var(--brand)}
+.thread{display:flex;flex-direction:column;gap:8px;margin:8px 0 12px}
+.bubble{max-width:86%;background:#fff;border-radius:18px;padding:10px 12px;box-shadow:0 1px 6px rgba(60,40,0,.06);position:relative}
+.bubble.mine{align-self:flex-end;background:#efeaff}
+.bubble.theirs{align-self:flex-start}
+.bubble .text{white-space:pre-wrap;margin:4px 0 0;font-size:17px}
+.bubble .iconbtn{position:absolute;top:4px;right:2px}
+.row-card .badge{position:static;display:inline-flex;align-items:center;justify-content:center}
 
 /* forms + sheets */
 .form{display:flex;flex-direction:column;gap:12px}

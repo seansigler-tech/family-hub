@@ -17,7 +17,7 @@ export function renderSettings() {
 
   <section class="card"><h2>Chore rewards</h2>
     <div class="seg"><button class="${unit() === '$' ? 'on' : ''}" data-act="setUnit" data-u="$">💵 Dollars</button><button class="${unit() !== '$' ? 'on' : ''}" data-act="setUnit" data-u="points">⭐ Points</button></div>
-    <p class="muted sm">A parent has to approve each chore before it counts.</p></section>
+    <p class="muted sm">The assigned person marks a chore done. A parent approves it, then the reward is added to their credits. Parents can pay out or adjust credits from the Chores screen.</p></section>
 
   <section class="card"><h2>Parent PIN</h2>
     <p class="muted sm">${S.settings.parentPin ? 'A PIN is on. Parents type it to approve chores and pay out.' : 'Optional. Adds a 4-number PIN for approving chores, so kids can’t approve their own.'}</p>
@@ -48,7 +48,7 @@ ACT.setUnit = (el) => requireParent(() => {
 ACT.signOutFam = () => confirmSheet('Sign out?', 'This phone will ask for the family password again.', 'Sign out', async () => { await backend.signOut(); location.reload(); });
 ACT.wipeLocal = () => requireParent(() => confirmSheet('Erase everything on this phone?', 'Members, events, chores — all gone. This cannot be undone.', 'Erase it', () => { backend.wipe(); localStorage.removeItem('familyhub.me'); location.reload(); }));
 ACT.backup = () => {
-  const data = {}; ['members', 'settings', 'events', 'chores', 'completions', 'ledger', 'groceries', 'todos', 'posts'].forEach((c) => { data[c] = c === 'settings' ? S.settings : S[c]; });
+  const data = {}; ['members', 'settings', 'events', 'chores', 'completions', 'ledger', 'groceries', 'todos', 'posts', 'messages'].forEach((c) => { data[c] = c === 'settings' ? S.settings : S[c]; });
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   a.download = `family-hub-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click();
 };

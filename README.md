@@ -35,19 +35,20 @@ Firebase wins on "no code to host, offline for free, no pause". The app talks to
 ## Privacy and security design
 
 - **Gate:** one shared *family login* (email + password) stored by Firebase Auth. Typed once per phone; the phone then stays signed in. This is stronger than a passcode checked inside the app, because the **database itself** refuses requests that aren't signed in as that login (`firestore.rules`). A stranger who finds the link only sees a password box, and one who calls the database directly gets HTTP 403.
-- **Rules** (`firestore.rules`): allow read/write only when `request.auth.token.email == 'familyhub@example.com'` and only for the 9 known collections. Verified with the Firebase emulator (`tests/sync-test.mjs`).
+- **Rules** (`firestore.rules`): allow read/write only when `request.auth.token.email == 'familyhub@example.com'` and only for the 10 known collections. Verified with the Firebase emulator (`tests/sync-test.mjs`).
+- **Direct messages are hidden in the app, not locked in the database.** Everyone shares one family login, so any signed-in phone can technically read every `messages` document. The app only shows a chat to the sender and recipient. Picking another person's name, using the browser tools, or opening the Firebase console can still reveal them. See SETUP-FOR-SEAN.md.
 - Also turn off "Enable create (sign-up)" in Firebase Auth so nobody can register their own account.
 - **Names are not in the code.** Family members (names, colors, parent/kid flags) live in the `members` collection; the first-run screen asks for first names. The repo holds only a made-up login email and (after setup) Firebase's public project identifiers.
 - **Public repo:** Firebase web config values are identifiers, not secrets. Safety comes from the rules plus the password.
-- **Honest limits:** shared password (anyone with it sees all); the "who am I" picker and the optional parent PIN are speed bumps, not locks; data isn't end-to-end encrypted; the project owner can read it in the Firebase console. See the end of SETUP-FOR-SEAN.md.
+- **Honest limits:** shared password (anyone with it sees all); the "who am I" picker and the optional parent PIN are speed bumps, not locks; direct messages are hidden in the app only; data isn't end-to-end encrypted; the project owner can read it in the Firebase console. See the end of SETUP-FOR-SEAN.md.
 - Notifications: v1 has in-app due dates (Home screen, tab badges). Push notifications aren't included — they'd need a server (Cloud Functions needs a paid plan) and iOS needs the app on the home screen. A good v2 if wanted.
 
 ## Features (v1)
 
-- **Calendar:** month grid with a colored dot per person, tap a day, add/edit events (time or all day, who it's for, repeat daily/weekly/monthly/yearly), filter by person.
-- **Chores:** assign by person, daily / certain weekdays / one-time, reward in **points or dollars** (set at first run, changeable in Settings). Kid ticks it → "waiting for a parent" → a parent approves (optional 4-digit PIN) → balance goes up. Parents can send back, undo approval, **pay out**, or add **bonus**; each person has a piggy bank with history.
+- **Calendar:** month grid with a colored dot per person, tap a day, add/edit events (time or all day, who it's for, repeat daily/weekly/monthly/yearly), filter by person. An event can also last several days (first day through last day, inclusive) so a vacation shows on every day in the range. Single-day events still work.
+- **Chores:** assign by person, daily / certain weekdays / one-time, reward in **points or dollars** (set at first run, changeable in Settings). The assigned person (or a parent helping) marks it done → "waiting for a parent" → a parent approves (optional 4-digit PIN) → the reward is added to that person's credits **once**. Parents can send it back, undo approval, **pay out**, add credits, or **adjust** credits with a note. Each person has a credit tally and history. Kids cannot approve chores or change credits in the app.
 - **Lists:** Groceries, Other stuff, and To-dos (for a person or the whole family, optional due date, "Late / Today / Coming up" groups).
-- **Board:** messages, pin notes to the top, ❤️👍😂🎉 reactions; authors and parents can delete.
+- **Board:** open family messages, pin notes to the top, ❤️👍😂🎉 reactions; authors and parents can delete. **Messages** is a second tab for notes to one person, with replies in that chat.
 - **Members are editable** in Settings (name, picture, color, parent/kid, add/remove).
 - Installable: manifest, icons, iOS Add-to-Home-Screen tags, service worker so it opens offline.
 
@@ -67,7 +68,7 @@ tests/                                      Phone-size screenshots + sync/securi
 docs/screenshots/                           Output of the screenshot test
 ```
 
-Data collections: `members, settings (doc "family"), events, chores, completions, ledger, groceries, todos, posts`. Money is stored in whole cents (dollar mode) or whole points; the balance is the sum of the `ledger` entries.
+Data collections: `members, settings (doc "family"), events, chores, completions, ledger, groceries, todos, posts, messages`. Money is stored in whole cents (dollar mode) or whole points; the balance is the sum of the `ledger` entries. Existing events without `endDate` stay single-day.
 
 ## Run it locally
 
@@ -90,7 +91,7 @@ cd tests/emulator && npx firebase-tools emulators:start --only auth,firestore --
 node tests/sync-test.mjs          # in another terminal
 ```
 
-It checks: wrong/right password, setup, a second phone sees the same family, live updates both ways, offline edits catching up, staying signed in, and that strangers / a different login / unknown collections are refused.
+It checks: wrong/right password, setup, a second phone sees the same family, live updates both ways, offline edits catching up, staying signed in, and that strangers / a different login / unknown collections are refused. The family login can use the `messages` collection; strangers cannot.
 
 ## Practice-mode data
 
