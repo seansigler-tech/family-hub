@@ -59,6 +59,6 @@ export function pickerScreen(canClose) {
 let forcePicker = false;
 export const pickerOpen = () => forcePicker;
 export function showPicker() { forcePicker = true; notify(); }
-ACT.pickMe = (el) => { forcePicker = false; V.choreWho = null; V.calWho = ''; V.tab = 'home'; setMe(el.dataset.id); };
+ACT.pickMe = (el) => { forcePicker = false; V.choreWho = null; V.calWho = ''; V.boardTab = 'family'; V.dmWith = null; V.tab = 'home'; setMe(el.dataset.id); };
 ACT.pickClose = () => { forcePicker = false; notify(); };
 export const snapshotSetup = () => { const f = $('[data-form="setup"]'); if (f) readSetup(f); };

@@ -71,6 +71,11 @@ ok(w.status === 403, 'different email: write -> DENIED');
 const w2 = await fetch(`${base}/secrets?documentId=x`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + fam.idToken }, body: JSON.stringify({ fields: { a: { stringValue: 'b' } } }) });
 ok(w2.status === 403, 'even the family login cannot write to unknown collections');
 ok((await get('members', fam.idToken)).status === 200, 'family login: read members -> allowed');
+const msgWrite = await fetch(`${base}/messages?documentId=dm1`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + fam.idToken }, body: JSON.stringify({ fields: { text: { stringValue: 'hello' }, fromId: { stringValue: 'a' }, toId: { stringValue: 'b' } } }) });
+ok(msgWrite.status === 200, 'family login: write messages -> allowed');
+ok((await get('messages/dm1', fam.idToken)).status === 200, 'family login: read messages -> allowed');
+ok((await get('messages/dm1')).status === 403, 'stranger with no login: read messages -> DENIED');
+ok((await get('messages/dm1', intruder.idToken)).status === 403, 'different email: read messages -> DENIED');
 
 console.log(errors.length ? '\nPROBLEMS: ' + errors.length : '\nALL SYNC + SECURITY CHECKS PASSED');
 await browser.close(); process.exit(errors.length ? 1 : 0);

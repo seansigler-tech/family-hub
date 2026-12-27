@@ -58,7 +58,13 @@ export class FirebaseBackend {
       fb.collection(this.db, col),
       { includeMetadataChanges: true },
       (snap) => cb(snap.docs.map((d) => ({ ...d.data(), id: d.id })), { fromCache: snap.metadata.fromCache }),
-      (err) => { console.warn('sync error', col, err.code); if (err.code === 'permission-denied') this.statusCbs.forEach((c) => c('denied')); },
+      (err) => {
+        console.warn('sync error', col, err.code);
+        if (err.code !== 'permission-denied') return;
+        // A missing "messages" rule should not lock the rest of the family hub.
+        if (col === 'messages') { this.messagesDenied = true; this.statusCbs.forEach((c) => c(this.online ? 'online' : 'offline')); return; }
+        this.statusCbs.forEach((c) => c('denied'));
+      },
     );
   }
   async set(col, id, data) {

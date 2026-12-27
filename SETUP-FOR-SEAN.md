@@ -37,6 +37,7 @@ You'll need: a computer (easier than a phone) and a Google account. Use your own
    - Choose **Production mode** (this keeps it locked). Click **Create**.
 9. Click the **Rules** tab. Delete everything in the box. Open the file **`firestore.rules`** in this project (link: https://github.com/seansigler-tech/family-hub/blob/main/firestore.rules), copy **all** of it, paste it in the box, and click **Publish**.
    - What this does: "Only the family login can read or write. Everyone else, even with the app link, gets *no*."
+   - **If you already published the old rules:** do this step again after the new app is ready. The new file adds one word, `messages`, so direct messages can save. Publish the rules **first**, then open the updated app. Existing calendar, chores, lists, and the family board keep working either way. Nobody needs to sign in again.
 
 ## Part 4 — Send me the connection settings
 
@@ -71,6 +72,7 @@ You'll need: a computer (easier than a phone) and a Google account. Use your own
 - **A stranger with the link sees nothing.** The link only opens a login screen. The *database itself* refuses anyone who isn't signed in as the family login, even if they skip the app and talk to it directly. We tested that.
 - **One shared password, not one per person.** That's what keeps it easy (no accounts for the kids, no email addresses). The tradeoff: anyone who knows the password can see everything. A friend peeking over a shoulder could learn it. If the password gets out, change it (table above).
 - **Picking "Sean" or "Cami" on the screen is not a lock.** It's just "who am I". A kid could pick a parent profile. The optional **Parent PIN** (Settings) makes approving chores and paying out require a 4-number PIN, but it's a speed bump, not a vault.
+- **Direct messages are private only inside the app.** A chat shows for the sender and the person they wrote to. Because everyone uses the same family password, a person who switches to someone else's name can open that person's chats. Anyone who knows the password could also read the messages in the database. This is fine for family notes; it is not a secret diary.
 - **Not end-to-end encrypted.** Your data sits in your Google Firebase database. It's protected from outsiders by the rules and the password, and Google runs the servers; you (the project owner) can see the data in the Firebase console. Don't store things like bank numbers or passwords on the board.
 - **Free forever, with limits:** the free plan allows about 50,000 reads and 20,000 writes a day, far more than a family uses. If it ever hit the limit it would simply pause until the next day. It can't charge you because no card is attached.
 - **No ads, no trackers, no analytics.** The app loads nothing from outside sites except talking to your database.

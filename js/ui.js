@@ -76,6 +76,7 @@ export const V = {
   calY: new Date().getFullYear(), calM: new Date().getMonth(), calSel: null, calWho: '',
   choreWho: null, choreDate: null,
   listTab: 'groceries', todoWho: 'mine',
+  boardTab: 'family', dmWith: null,
 };
 export const ACT = {};
 export const go = (tab) => { V.tab = tab; closeSheet(); window.scrollTo(0, 0); notify(); };

@@ -1,8 +1,9 @@
-import { S, put, del, member, me, isParent, sortedMembers, choresOn, toggleChore, approve, unapprove, pendingApprovals, fmt, unit, toUnits, fromUnits, balance, notify } from './state.js';
-import { esc, today, addDays, niceDate, DAYS, uid, ago } from './util.js';
-import { $, $$, avatar, sheet, closeSheet, confirmSheet, toast, ACT, V, chip, empty, requireParent } from './ui.js';
+import { S, put, del, member, me, isParent, sortedMembers, choresOn, toggleChore, canMarkChore, approve, sendBack, unapprove, pendingApprovals, addCreditEntry, fmt, unit, toUnits, fromUnits, balance, notify } from './state.js';
+import { esc, today, addDays, niceDate, DAYS, ago } from './util.js';
+import { $, avatar, sheet, closeSheet, confirmSheet, toast, ACT, V, chip, empty, requireParent } from './ui.js';
 
 const CHORE_EMOJI = ['🧹', '🍽️', '🛏️', '🗑️', '🐶', '🧺', '🌱', '📚', '🚿', '🧽', '🍳', '🚗', '🪴', '🎒'];
+const creditsWord = () => (unit() === '$' ? 'Credits' : 'Points');
 
 export function renderChores() {
   const mine = me();
@@ -13,27 +14,30 @@ export function renderChores() {
   const pend = pendingApprovals();
   const parent = isParent();
   const t = today();
+  const mineBal = balance(mine.id);
 
   return `
   <h1>⭐ Chores</h1>
+  <button class="card credit-hero" data-act="bank" data-id="${mine.id}">
+    <div class="muted sm">My ${creditsWord().toLowerCase()}</div>
+    <div class="bigmoney ${mineBal < 0 ? 'neg' : ''}">${fmt(mineBal)}</div>
+    <div class="muted sm">${parent ? 'Tap to pay out, adjust, or see history' : 'Credits go up after a parent approves a chore'}</div>
+  </button>
+
   ${parent && pend.length ? `<section class="card alert-card"><h2>Waiting for a parent 👀</h2>
+    <p class="muted sm">Approve to add the reward to their credits. Send it back if it isn’t done.</p>
     ${pend.map((c) => `<div class="approve-row"><div class="mini-row">${avatar(member(c.memberId), 'sm')}<div class="grow"><b>${esc(c.emoji || '')} ${esc(c.title)}</b><div class="muted sm">${esc(member(c.memberId)?.name || '')} · ${niceDate(c.date)} · ${fmt(c.amount)}</div></div></div>
       <div class="row gap"><button class="btn sm ghost grow" data-act="sendBack" data-id="${c.id}">Not yet</button><button class="btn sm grow" data-act="approve" data-id="${c.id}">✓ Approve</button></div></div>`).join('')}
   </section>` : ''}
+  ${!parent && pend.some((c) => c.memberId === mine.id) ? `<section class="card alert-card"><b>⏳ A parent still needs to approve your finished chores.</b><div class="muted sm">Credits are added after they say yes.</div></section>` : ''}
 
   <div class="chips scroll">${sortedMembers().map((x) => chip(`${esc(x.avatar)} ${esc(x.name)}`, x.id === who.id, 'choreWho', `data-id="${x.id}"`)).join('')}</div>
   <div class="datebar"><button class="iconbtn" data-act="choreDay" data-n="-1">‹</button><b>${niceDate(V.choreDate)}</b><button class="iconbtn" data-act="choreDay" data-n="1">›</button></div>
 
-  ${rows.length ? rows.map(({ chore, date, comp }) => `
-    <div class="chore ${comp ? comp.status : ''}">
-      <button class="check big" data-act="tickChore" data-id="${chore.id}" data-date="${date}" aria-label="Done" ${comp?.status === 'approved' ? 'disabled' : ''}>${comp ? '✓' : ''}</button>
-      <div class="grow"><b>${esc(chore.emoji || '⭐')} ${esc(chore.title)}</b>
-        <div class="muted sm">${comp?.status === 'approved' ? '✅ Approved!' : comp ? '⏳ Waiting for a parent' : 'Tap the circle when done'}</div></div>
-      <span class="pill">${chore.amount ? '+' + fmt(chore.amount) : ''}</span>
-      ${comp?.status === 'approved' && parent ? `<button class="iconbtn sm" data-act="unapprove" data-id="${comp.id}" title="Undo approval">↩︎</button>` : ''}
-    </div>`).join('') : empty('🎈', `${who.name} has no chores ${V.choreDate === t ? 'today' : 'this day'}.`)}
+  ${rows.length ? rows.map(({ chore, date, comp }) => choreRow(chore, date, comp, who)).join('') : empty('🎈', `${who.name} has no chores ${V.choreDate === t ? 'today' : 'this day'}.`)}
 
-  <h2 class="mt">💰 ${unit() === '$' ? 'Piggy banks' : 'Points'}</h2>
+  <h2 class="mt">💰 ${creditsWord()}</h2>
+  <p class="muted sm">${parent ? 'Tap a person to see history, pay out, or fix their credits.' : 'Tap your name to see your history.'}</p>
   <div class="bank-grid">${sortedMembers().map((x) => `<button class="bank" data-act="bank" data-id="${x.id}">${avatar(x)}<span class="bn">${esc(x.name)}</span><b class="bv ${balance(x.id) < 0 ? 'neg' : ''}">${fmt(balance(x.id))}</b></button>`).join('')}</div>
 
   <div class="row gap mt">
@@ -41,46 +45,99 @@ export function renderChores() {
   </div>`;
 }
 
+function choreRow(chore, date, comp, who) {
+  const canTick = canMarkChore(chore);
+  const status = comp?.status === 'approved' ? '✅ Approved! Credits added' : comp ? '⏳ Waiting for a parent' : canTick ? (chore.memberId === S.meId ? 'Tap the circle when done' : `Mark done for ${who.name}`) : `Only ${who.name} can mark this done`;
+  return `<div class="chore ${comp ? comp.status : ''}">
+      <button class="check big" data-act="tickChore" data-id="${chore.id}" data-date="${date}" aria-label="Done" ${comp?.status === 'approved' || !canTick ? 'disabled' : ''}>${comp ? '✓' : ''}</button>
+      <div class="grow"><b>${esc(chore.emoji || '⭐')} ${esc(chore.title)}</b>
+        <div class="muted sm">${status}</div></div>
+      <span class="pill">${chore.amount ? '+' + fmt(chore.amount) : ''}</span>
+      ${comp?.status === 'approved' && isParent() ? `<button class="iconbtn sm" data-act="unapprove" data-id="${comp.id}" title="Undo approval">↩︎</button>` : ''}
+    </div>`;
+}
+
 ACT.choreWho = (el) => { V.choreWho = el.dataset.id; notify(); };
 ACT.choreDay = (el) => { V.choreDate = addDays(V.choreDate, +el.dataset.n); notify(); };
 ACT.tickChore = (el) => {
   const chore = S.chores.find((c) => c.id === el.dataset.id); if (!chore) return;
+  if (!canMarkChore(chore)) { toast(`Only ${member(chore.memberId)?.name || 'that person'} can mark this done`); return; }
   const ok = toggleChore(chore, el.dataset.date);
   if (!ok) toast('Already approved 🎉');
   else if (!S.completions.find((c) => c.id === `${chore.id}_${el.dataset.date}`)) toast('Unchecked');
   else toast('Nice job! A parent will check it ⭐');
 };
-ACT.approve = (el) => requireParent(() => { const c = S.completions.find((x) => x.id === el.dataset.id); if (c) { approve(c); toast(`Approved! +${fmt(c.amount)} 🎉`); } });
-ACT.sendBack = (el) => requireParent(() => { del('completions', el.dataset.id); toast('Sent back'); });
-ACT.unapprove = (el) => requireParent(() => { const c = S.completions.find((x) => x.id === el.dataset.id); if (c) { unapprove(c); toast('Approval undone'); } });
+ACT.approve = (el) => requireParent(() => {
+  const c = S.completions.find((x) => x.id === el.dataset.id); if (!c) return;
+  if (approve(c)) toast(`Approved! +${fmt(c.amount)} 🎉`);
+  else toast('Already approved');
+});
+ACT.sendBack = (el) => requireParent(() => { if (sendBack(el.dataset.id)) toast('Sent back'); });
+ACT.unapprove = (el) => requireParent(() => { const c = S.completions.find((x) => x.id === el.dataset.id); if (c && unapprove(c)) toast('Approval undone'); });
 
-// ---- piggy bank history ----
+// ---- credits history ----
 ACT.bank = (el) => {
   const m = member(el.dataset.id);
   const rows = S.ledger.filter((l) => l.memberId === m.id).sort((a, b) => (b.at || 0) - (a.at || 0));
-  sheet(`<div class="row gap center">${avatar(m, 'lg')}<div><h2>${esc(m.name)}</h2><div class="bigmoney">${fmt(balance(m.id))}</div></div></div>
-    ${isParent() ? `<div class="row gap mt"><button class="btn grow" data-act="payout" data-id="${m.id}">💵 Pay out</button><button class="btn ghost grow" data-act="bonus" data-id="${m.id}">🎁 Add bonus</button></div>` : '<p class="muted">Ask a parent to pay out.</p>'}
+  sheet(`<div class="row gap center">${avatar(m, 'lg')}<div><h2>${esc(m.name)}</h2><div class="bigmoney">${fmt(balance(m.id))}</div><div class="muted sm">${creditsWord()}</div></div></div>
+    ${isParent() ? `<div class="row gap mt"><button class="btn grow" data-act="payout" data-id="${m.id}">💵 Pay out</button><button class="btn ghost grow" data-act="adjust" data-id="${m.id}">✏️ Adjust</button></div>
+    <button class="btn ghost full mt" data-act="bonus" data-id="${m.id}">🎁 Add credits</button>` : '<p class="muted">Ask a parent to pay out or change credits.</p>'}
     <h3>History</h3>
-    ${rows.length ? rows.slice(0, 40).map((l) => `<div class="mini-row"><div class="grow"><b>${esc(l.note || (l.type === 'payout' ? 'Paid out' : 'Chore'))}</b><div class="muted sm">${ago(l.at || 0)}</div></div><b class="${l.amount < 0 ? 'neg' : 'pos'}">${l.amount > 0 ? '+' : ''}${fmt(l.amount)}</b></div>`).join('') : '<p class="muted">Nothing yet. Finish a chore to start!</p>'}
+    ${rows.length ? rows.slice(0, 40).map((l) => `<div class="mini-row"><div class="grow"><b>${esc(l.note || ledgerLabel(l))}</b><div class="muted sm">${ledgerLabel(l)} · ${ago(l.at || 0)}</div></div><b class="${l.amount < 0 ? 'neg' : 'pos'}">${l.amount > 0 ? '+' : ''}${fmt(l.amount)}</b></div>`).join('') : '<p class="muted">Nothing yet. Finish a chore to start!</p>'}
     <button class="btn ghost full mt" data-close>Close</button>`, (s) => { $('[data-close]', s).onclick = closeSheet; });
 };
+function ledgerLabel(l) {
+  if (l.type === 'payout') return 'Paid out';
+  if (l.type === 'bonus') return 'Added credits';
+  if (l.type === 'adjust') return 'Adjusted';
+  return 'Chore';
+}
 function moneyForm(title, label, memberId, sign, type) {
   const m = member(memberId);
   sheet(`<h2>${title}</h2><form id="f" class="form">
     <label>How much?<input name="amt" inputmode="decimal" required placeholder="${unit() === '$' ? '5.00' : '10'}"></label>
-    <label>Note<input name="note" maxlength="60" placeholder="${label}"></label>
+    <label>Note (optional)<input name="note" maxlength="60" placeholder="${label}"></label>
     <div class="row gap"><button type="button" class="btn ghost grow" data-close>Cancel</button><button class="btn grow">Save</button></div></form>`, (el) => {
     $('[data-close]', el).onclick = closeSheet;
     $('#f', el).onsubmit = (e) => {
-      e.preventDefault(); const f = e.target;
-      const amt = Math.abs(toUnits(f.amt.value)); if (!amt) return;
-      put('ledger', { memberId, amount: sign * amt, note: f.note.value.trim() || label, type, date: today(), at: Date.now(), by: S.meId });
-      closeSheet(); toast(type === 'payout' ? `Paid ${m.name} ${fmt(amt)} 💵` : 'Bonus added 🎁');
+      e.preventDefault();
+      requireParent(() => {
+        const f = e.target;
+        const amt = Math.abs(toUnits(f.amt.value)); if (!amt) return;
+        addCreditEntry({ memberId, amount: sign * amt, note: f.note.value.trim() || label, type });
+        closeSheet(); toast(type === 'payout' ? `Paid ${m.name} ${fmt(amt)} 💵` : 'Credits updated 🎁');
+      });
     };
   });
 }
-ACT.payout = (el) => requireParent(() => moneyForm('Pay out', 'Cash out', el.dataset.id, -1, 'payout'));
-ACT.bonus = (el) => requireParent(() => moneyForm('Add a bonus', 'Bonus', el.dataset.id, 1, 'bonus'));
+function adjustForm(memberId) {
+  const m = member(memberId);
+  let sign = 1;
+  sheet(`<h2>Adjust ${esc(m.name)}’s credits</h2><form id="f" class="form">
+    <div class="seg" id="adjseg"><button type="button" class="on" data-sign="1">Add</button><button type="button" data-sign="-1">Subtract</button></div>
+    <label>How much?<input name="amt" inputmode="decimal" required placeholder="${unit() === '$' ? '5.00' : '10'}"></label>
+    <label>Note (optional)<input name="note" maxlength="60" placeholder="Correction, chore paid in cash…"></label>
+    <div class="row gap"><button type="button" class="btn ghost grow" data-close>Cancel</button><button class="btn grow">Save</button></div></form>`, (el) => {
+    $('[data-close]', el).onclick = closeSheet;
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-sign]'); if (!b) return;
+      sign = +b.dataset.sign;
+      [...el.querySelectorAll('#adjseg button')].forEach((x) => x.classList.toggle('on', x === b));
+    });
+    $('#f', el).onsubmit = (e) => {
+      e.preventDefault();
+      requireParent(() => {
+        const f = e.target;
+        const amt = Math.abs(toUnits(f.amt.value)); if (!amt) return;
+        addCreditEntry({ memberId, amount: sign * amt, note: f.note.value.trim() || (sign > 0 ? 'Added credits' : 'Subtracted credits'), type: 'adjust' });
+        closeSheet(); toast('Credits updated');
+      });
+    };
+  });
+}
+ACT.payout = (el) => requireParent(() => moneyForm('Pay out', 'Paid out', el.dataset.id, -1, 'payout'));
+ACT.bonus = (el) => requireParent(() => moneyForm('Add credits', 'Bonus', el.dataset.id, 1, 'bonus'));
+ACT.adjust = (el) => requireParent(() => adjustForm(el.dataset.id));
 
 // ---- manage chores ----
 ACT.manageChores = () => requireParent(manageList);

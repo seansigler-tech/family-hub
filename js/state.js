@@ -3,7 +3,7 @@ import { createBackend, COLLECTIONS } from './store.js';
 import { uid, today, addDays, dow, parse, ymd } from './util.js';
 
 export const S = {
-  members: [], settings: {}, events: [], chores: [], completions: [], ledger: [], groceries: [], todos: [], posts: [],
+  members: [], settings: {}, events: [], chores: [], completions: [], ledger: [], groceries: [], todos: [], posts: [], messages: [],
   meId: localStorage.getItem('familyhub.me') || null,
   loaded: {},       // which collections have had their first real answer
   status: 'local',  // 'local' | 'online' | 'offline' | 'denied'
@@ -77,10 +77,14 @@ export const fromUnits = (n) => (unit() === '$' ? (n / 100).toFixed(2) : String(
 export const balance = (mid) => S.ledger.filter((l) => l.memberId === mid).reduce((a, l) => a + (l.amount || 0), 0);
 
 // ---- calendar ----
+// Inclusive last day. Old events have no endDate, so they stay single-day.
+export const eventEnd = (e) => (e && e.endDate && e.date && e.endDate >= e.date ? e.endDate : (e && e.date) || '');
+export const isRangeEvent = (e) => !!(e && e.date && eventEnd(e) > e.date && (!e.repeat || e.repeat === 'none'));
 export function eventsOn(d) {
   const dt = parse(d);
   return S.events.filter((e) => {
     if (!e.date || d < e.date) return false;
+    if (isRangeEvent(e)) return d <= eventEnd(e);
     const s = parse(e.date);
     switch (e.repeat) {
       case 'daily': return true;
@@ -89,7 +93,7 @@ export function eventsOn(d) {
       case 'yearly': return s.getDate() === dt.getDate() && s.getMonth() === dt.getMonth();
       default: return e.date === d;
     }
-  }).sort((a, b) => (a.allDay ? '' : a.start || '99').localeCompare(b.allDay ? '' : b.start || '99') || (a.title || '').localeCompare(b.title || ''));
+  }).sort((a, b) => (a.allDay || isRangeEvent(a) ? '' : a.start || '99').localeCompare(b.allDay || isRangeEvent(b) ? '' : b.start || '99') || (a.title || '').localeCompare(b.title || ''));
 }
 export const eventFor = (e, mid) => !e.who || !e.who.length || e.who.includes(mid);
 
@@ -109,18 +113,63 @@ export function choresOn(mid, d) {
   });
 }
 export const completion = (cid, d) => S.completions.find((x) => x.id === `${cid}_${d}`);
+export const canMarkChore = (chore) => !!(chore && (chore.memberId === S.meId || isParent()));
 export function toggleChore(chore, date) {
+  if (!canMarkChore(chore)) return false;
   const comp = completion(chore.id, date);
   if (comp) { if (comp.status === 'approved') return false; del('completions', comp.id); return true; }
-  put('completions', { id: `${chore.id}_${date}`, choreId: chore.id, memberId: chore.memberId, date, title: chore.title, emoji: chore.emoji || '', amount: chore.amount || 0, status: 'done', doneAt: Date.now() });
+  put('completions', { id: `${chore.id}_${date}`, choreId: chore.id, memberId: chore.memberId, date, title: chore.title, emoji: chore.emoji || '', amount: chore.amount || 0, status: 'done', doneAt: Date.now(), doneBy: S.meId });
   return true;
 }
 export function approve(comp) {
-  put('completions', { ...comp, status: 'approved', approvedBy: S.meId, approvedAt: Date.now() });
-  if (comp.amount) put('ledger', { id: 'chore_' + comp.id, memberId: comp.memberId, amount: comp.amount, note: comp.title, date: comp.date, type: 'chore', at: Date.now() });
+  if (!isParent() || !comp) return false;
+  const current = S.completions.find((x) => x.id === comp.id) || comp;
+  if (current.status === 'approved') return false;
+  put('completions', { ...current, status: 'approved', approvedBy: S.meId, approvedAt: Date.now() });
+  const ledgerId = 'chore_' + current.id;
+  // Same ledger id every time, so a second tap or a second phone cannot add the reward twice.
+  if (current.amount && !S.ledger.some((l) => l.id === ledgerId)) {
+    put('ledger', { id: ledgerId, memberId: current.memberId, amount: current.amount, note: current.title, date: current.date, type: 'chore', at: Date.now(), by: S.meId });
+  }
+  return true;
 }
-export function unapprove(comp) { put('completions', { ...comp, status: 'done', approvedBy: null }); del('ledger', 'chore_' + comp.id); }
+export function sendBack(compId) {
+  if (!isParent()) return false;
+  const current = S.completions.find((x) => x.id === compId);
+  if (!current || current.status === 'approved') return false;
+  del('completions', compId);
+  return true;
+}
+export function unapprove(comp) {
+  if (!isParent() || !comp) return false;
+  put('completions', { ...comp, status: 'done', approvedBy: null });
+  del('ledger', 'chore_' + comp.id);
+  return true;
+}
 export const pendingApprovals = () => S.completions.filter((c) => c.status === 'done').sort((a, b) => (a.doneAt || 0) - (b.doneAt || 0));
+export function addCreditEntry({ memberId, amount, note, type }) {
+  if (!isParent() || !memberId || !amount) return false;
+  put('ledger', { memberId, amount, note: note || '', type: type || 'adjust', date: today(), at: Date.now(), by: S.meId });
+  return true;
+}
+
+// ---- direct messages (shown in the app only to the two people) ----
+export const canSeeMessage = (m, mid = S.meId) => !!(m && mid && (m.fromId === mid || m.toId === mid));
+export const myMessages = () => S.messages.filter((m) => canSeeMessage(m));
+export function threadMessages(a, b) {
+  return S.messages.filter((m) => (m.fromId === a && m.toId === b) || (m.fromId === b && m.toId === a))
+    .sort((x, y) => (x.createdAt || 0) - (y.createdAt || 0));
+}
+const dmReadKey = (otherId) => `familyhub.dmread.${S.meId}.${otherId}`;
+export function markThreadRead(otherId) {
+  if (!S.meId || !otherId) return;
+  localStorage.setItem(dmReadKey(otherId), String(Date.now()));
+}
+export function unreadFrom(otherId) {
+  const last = +(localStorage.getItem(dmReadKey(otherId)) || 0);
+  return S.messages.filter((m) => m.toId === S.meId && m.fromId === otherId && (m.createdAt || 0) > last).length;
+}
+export const unreadDmCount = () => sortedMembers().filter((m) => m.id !== S.meId).reduce((n, m) => n + unreadFrom(m.id), 0);
 
 // ---- to-dos ----
 export const todoVisibleFor = (t, mid) => !t.forId || t.forId === mid;

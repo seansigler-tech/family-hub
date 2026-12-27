@@ -20,6 +20,14 @@ export function niceDate(s) {
   const d = parse(s);
   return `${DAYS[d.getDay()]}, ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}`;
 }
+export function niceDay(s) {
+  const d = parse(s);
+  return `${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}`;
+}
+export function niceRange(start, end) {
+  if (!end || end === start) return niceDate(start);
+  return `${niceDay(start)} – ${niceDay(end)}`;
+}
 export function niceTime(t) {
   if (!t) return '';
   let [h, m] = t.split(':').map(Number);
