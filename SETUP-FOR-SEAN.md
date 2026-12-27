@@ -1,3 +1,7 @@
+**Done (Dec 27, 2026):** the database, family login, and rules are set up, and the live app at https://seansigler-tech.github.io/family-hub/ now asks for the family password. The steps below are kept for reference.
+
+**Old practice data:** anything typed in while the app said "Practice mode" stays on that phone but does not appear in the shared family hub, and there is no button to bring it in. Re-enter anything you want to keep.
+
 # Turn on syncing — about 10 minutes, one time
 
 Right now Family Hub is in **practice mode**: it works, but each phone keeps its own separate copy.

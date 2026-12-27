@@ -6,13 +6,14 @@ No ads, no trackers, no analytics, no outside scripts. Kid-friendly: big buttons
 - Live link: https://seansigler-tech.github.io/family-hub/
 - Turning on syncing between phones: **[SETUP-FOR-SEAN.md](SETUP-FOR-SEAN.md)**
 - Screenshots: `docs/screenshots/` (`overview.png` is a collage)
+- **Status (Dec 27, 2026):** syncing is ON. `js/config.js` points at the Firebase project `family-hub-97a9a`, and the app asks for the family password.
 
 ## Two modes (one switch)
 
 | Mode | Where data lives | When |
 |---|---|---|
-| **local** (default now) | Only on the phone you're using (`localStorage`) | Trying it out. Shows a yellow "Practice mode" strip. |
-| **firebase** | Shared Firestore database, live on every phone, works offline and catches up | After the setup guide. |
+| **local** | Only on the phone you're using (`localStorage`) | Trying it out. Shows a yellow "Practice mode" strip. |
+| **firebase** | Shared Firestore database, live on every phone, works offline and catches up | **Current setting.** |
 
 The switch is **`js/config.js`** — the only file with backend settings (`backend`, the four Firebase values, and the family login email).
 
@@ -90,6 +91,10 @@ node tests/sync-test.mjs          # in another terminal
 ```
 
 It checks: wrong/right password, setup, a second phone sees the same family, live updates both ways, offline edits catching up, staying signed in, and that strangers / a different login / unknown collections are refused.
+
+## Practice-mode data
+
+Anything entered while the app was in practice mode is still saved on that phone, under the browser storage keys `familyhub.local.*`. The synced version reads from the shared database instead, so that old practice data **does not show up and is not copied over automatically**. There is no import button. The data is not deleted: switching `backend` back to `'local'` would show it again, and Settings → "Download a backup file" can save it while in practice mode. The simplest path is to re-enter anything worth keeping in the shared app.
 
 ## Publishing
 

@@ -1,10 +1,10 @@
 // Service worker: lets the app open with no signal. Same-site files only;
 // it never touches the database traffic (that has its own offline cache).
 // Bump VERSION when you change files so phones pick up the update.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'familyhub-' + VERSION;
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'css/style.css', 'js/app.js', 'js/config.js', 'js/util.js', 'js/store.js', 'js/state.js', 'js/ui.js',
-  'js/screens.js', 'js/firebase-adapter.js', 'js/view-home.js', 'js/view-calendar.js', 'js/view-chores.js', 'js/view-lists.js', 'js/view-board.js', 'js/view-settings.js', 'icons/icon-192.png'];
+  'js/screens.js', 'js/firebase-adapter.js', 'js/vendor/firebase.js', 'js/view-home.js', 'js/view-calendar.js', 'js/view-chores.js', 'js/view-lists.js', 'js/view-board.js', 'js/view-settings.js', 'icons/icon-192.png'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
