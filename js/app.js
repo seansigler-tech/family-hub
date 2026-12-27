@@ -75,6 +75,8 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet
 // ---- start ----
 (async () => {
   render();
+  // Register early so the offline copy is saved even on the password screen.
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   try {
     const { needsLogin } = await boot(() => render());
     if (needsLogin) { phase = 'login'; render(); return; }
@@ -83,7 +85,6 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet
     console.error(err);
     app.innerHTML = `<div class="splash"><div class="logo">😕</div><h1>Something went wrong</h1><p class="muted">${String(err.message || err)}</p><button class="btn" data-act="reload">Try again</button></div>`;
   }
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 // refresh "today" things when the app comes back to the front
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { app._last = ''; notify(); } });
